@@ -22,12 +22,17 @@ FTP でサーバーにアップする作業はありません。フォルダの�
 1. **招待を受け取る** — 担当者から GitHub の招待メールが届きます。承諾して、このフォルダを自分のパソコンにコピーします
 2. **ページを作る** — いつもどおり HTML・CSS・画像を作ります
 3. **アップロードする** — アップロードすると、自動でテスト用サイト {{テストサイトURL}} に反映されます
+   （このフォルダを受け取った直後は、開くと「522」というエラーになることがあります。数分待ってから開き直してください）
 4. **お客様の確認** — お客様がテスト用サイトでデザインを確認・承認します
 5. **仕上げと公開** — エンジニアが「お知らせ」や「お問い合わせフォーム」などを管理画面から更新できる形に仕上げて、本番公開します
 
-**本番公開したあとの修正について**：公開後にアップロードした内容は、いきなり本番サイトには出ません。
-まず別のテスト用サイト {{公開後テストサイトURL}} に反映され、確認が済んでから担当者が本番に反映します。
+**本番公開のときの注意**：公開作業が始まったら、担当者から「公開が終わった」と連絡があるまで、アップロードしないでください。
+それまでにアップロードした内容は、そのまま本番サイトに出ます。
+
+**本番公開したあとの修正について**：公開が終わったあとにアップロードした内容は、いきなり本番サイトには出ません。
+まず上と**同じテスト用サイト**に反映され、確認が済んでから担当者が本番に反映します。
 安心して修正をアップロードしてください。
+（公開後のテスト用サイトは、最初のアップロードが反映されるまで開けません）
 
 ### 最初に読むもの（この順番で）
 
@@ -86,7 +91,7 @@ GitHub Actions（Direct Upload）で Cloudflare Pages へデプロイする。
 | パス | 役割 |
 |---|---|
 | `.github/workflows/deploy.yml` | main への push / workflow_dispatch で `wrangler pages deploy` を実行（`docs/` `_private/` と README は配信対象から除外） |
-| `_headers` | `*.pages.dev`（仮環境・テストサイトのブランチ別名）への noindex 付与（Worker を通らないホストのため） |
+| `_headers` | `*.pages.dev`（テストサイトの裏側の URL。確認には使わない）への noindex 付与（Worker を通らないホストのため） |
 | `_routes.json` | `exclude` のパス（静的アセット）は Swiftia の一元運用の Worker を通さない（CMS がこの `exclude` を読んで Worker のルートから外す＝課金対象外） |
 | `index.html` / `404.html` / `assets/` | プレースホルダ。デザイナー納品の静的HTMLで置き換える |
 | `docs/` | デザイナー向けドキュメント（コーディングガイドライン・Git マニュアル等）。公開サイトには配信されない。原本は swiftia-sdk の `docs/` |
@@ -98,23 +103,24 @@ GitHub Actions（Direct Upload）で Cloudflare Pages へデプロイする。
 2. デザイナー納品の静的HTMLをリポジトリ直下に配置（プレースホルダは削除）。デザイナーへの案内は `docs/github-first-steps.md`（アカウント作成〜clone）→ `docs/git-guide-mac.md` / `docs/git-guide-windows.md`（日常作業）→ `docs/designer-coding-guidelines.md`（コーディング規約）の順
 3. CMS の SDK 置換プロンプト（プロジェクト詳細）を使って Swiftia SDK に置き換え
 4. 各ページの `</body>` 直前に管理画面の「SDKスニペット」を貼り付け
-5. main へ push → 自動で `{slug}.pages.dev`（仮環境。README 前半のテスト用サイト）へ反映。Worker を通るテストサイト `{CMS のサブドメイン}-test.swiftia.app`（CMS の公開サイトタブに出る）にも出て、メタ注入まで確かめられる
-6. 本番公開（CMS で本番昇格）後は push の反映先がテストサイトへ切り替わる（下記）
+5. main へ push → 自動でテストサイト `{CMS のサブドメイン}-test.swiftia.app`（README 前半のテスト用サイト。CMS の公開サイトタブに出る）へ反映。Worker を通るので、メタ注入とパス形式の詳細 URL まで確かめられる
+6. 本番公開（CMS で本番昇格）後は、push がテストサイトにだけ出て、本番には出なくなる（下記）。テストサイトの URL は公開前と同じ
 
 ### デプロイ先の切り替え（本番公開後）
 
 本番公開後に push がそのまま本番へ出ると、顧客サイトが変わる前に確認できる場所が無くなる。
 そのため deploy.yml はイベントごとにデプロイ先を分ける。
 
-| きっかけ | デプロイ先 | 配信URL |
+| きっかけ | デプロイ先（Pages のブランチ） | 見える場所 |
 |---|---|---|
-| `main` への push（本番公開**前**） | production | `{slug}.pages.dev` ＋ 接続済みカスタムドメイン |
-| `main` への push（本番公開**後**） | preview（`PAGES_PUSH_BRANCH`） | `preview.{slug}.pages.dev`（テストサイト） |
-| workflow_dispatch（CMS の「本番へ反映する」/ Actions の Run workflow） | production | `{slug}.pages.dev` ＋ 接続済みカスタムドメイン |
+| `main` への push（本番公開**前**） | production | テストサイト ＋ 接続済みカスタムドメイン |
+| `main` への push（本番公開**後**） | preview（`PAGES_PUSH_BRANCH`） | テストサイトだけ |
+| workflow_dispatch（CMS の「本番へ反映する」/ Actions の Run workflow） | production | 接続済みカスタムドメイン（本番公開**前**はテストサイトにも出る） |
 
 - 切り替えは CMS が Actions Variable `PAGES_PUSH_BRANCH` を書き換えることで行う（本番昇格で `preview`、昇格の取り消しで `main`）
 - Variable が無いリポジトリでは `main` にフォールバックするため、**従来どおり push = 即本番**のまま動く
-- テストサイト（`preview.{slug}.pages.dev`）は最初の preview デプロイが走るまで存在しない
+- 確認に使う URL は、公開前も公開後もテストサイト `{CMS のサブドメイン}-test.swiftia.app` の 1 つだけ。裏側（CNAME の向け先）は公開前が `{slug}.pages.dev`、公開後が `preview.{slug}.pages.dev` で、昇格・取り消しのときに CMS が向け直す。`*.pages.dev` は Worker を通らず、パス形式の詳細 URL が 404 になるので、確認には使わない
+- `preview` のデプロイは、本番公開後に最初の push が走るまで存在しない（それまでテストサイトは開けない）
 - テストサイトの Origin は CMS 側で CORS 自動許可されるので、SDK は実データを引ける
 
 ### エッジ配信（Swiftia の一元運用の Worker）について
@@ -141,7 +147,7 @@ GitHub Actions（Direct Upload）で Cloudflare Pages へデプロイする。
 
 ### 注意
 
-- README 前半の二重波括弧で囲んだプレースホルダ（案件名・テストサイトURL・公開後テストサイトURL）は、CMS が「公開サイト作成」時に案件の値へ置き換えてコミットする（swiftia `CreateProjectSiteAction`）。文言を変えるときはプレースホルダの綴りを変えないこと。また置き換えは README 全体に効くので、説明のためにプレースホルダそのものを書かないこと
+- README 前半の二重波括弧で囲んだプレースホルダ（案件名・テストサイトURL）は、CMS が「公開サイト作成」時に案件の値へ置き換えてコミットする（swiftia `CreateProjectSiteAction`）。文言を変えるときはプレースホルダの綴りを変えないこと。また置き換えは README 全体に効くので、説明のためにプレースホルダそのものを書かないこと
 - Secrets（`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`）と Variable（`PAGES_PROJECT_NAME` / `PAGES_PUSH_BRANCH`）は CMS が自動注入する。手動設定は不要
 - **除外リストに無いファイルはすべて公開される。** リポジトリ直下にコミットしたファイルは `https://{host}/{ファイル名}` でダウンロードできる状態になる。仕様書・顧客支給素材・パスワードを含むメモ等は `_private/` に置く（`.gitignore` するのではなく、コミットしたうえで配信除外する運用）
 - `assets/` 以外に静的ディレクトリを追加した場合は `_routes.json` の exclude にも追加し、CMS の `エッジ配信` で「ルートを同期し直す」を押す（Worker の無駄起動を防ぐ）
